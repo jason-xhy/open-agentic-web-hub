@@ -1,0 +1,16 @@
+{
+  "schema": "project-obligations-v1",
+  "covered_documents": [
+    "README.md"
+  ],
+  "obligations": [
+    {
+      "id": "OAW-HUB-CORE",
+      "status": "verified",
+      "source_docs": ["README.md"],
+      "code_paths": ["server.py", "static/index.html", "docs/index.html", "docs/.well-known/agent.json"],
+      "test_paths": ["tests/test_hub.py"],
+      "depends_on": []
+    }
+  ]
+}

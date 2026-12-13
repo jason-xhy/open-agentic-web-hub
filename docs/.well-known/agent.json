@@ -1,0 +1,41 @@
+{
+  "schema": "open-agentic-web-v1",
+  "hub": {
+    "name": "M6 Open Agentic Web Hub",
+    "version": "1.0.0",
+    "homepage": "https://jason-xhy.github.io/open-agentic-web-hub/",
+    "repository": "https://github.com/jason-xhy/open-agentic-web-hub",
+    "discovery_url": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json"
+  },
+  "trust": {
+    "signature_algorithm": "Ed25519",
+    "canonicalization": "json_sorted_keys_utf8",
+    "anti_self_attestation": true
+  },
+  "agents": [
+    {
+      "id": "spec-architect-01",
+      "name": "Spec & Boundary Architect",
+      "role": "spec",
+      "trust_level": "governed-readonly",
+      "endpoint": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json#spec-architect-01",
+      "capabilities": ["intent-parsing", "schema-contract", "invariant-check"]
+    },
+    {
+      "id": "builder-executor-02",
+      "name": "Isolated Builder Executor",
+      "role": "builder",
+      "trust_level": "sandboxed-writer",
+      "endpoint": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json#builder-executor-02",
+      "capabilities": ["code-synthesis", "artifact-packaging", "unit-testing"]
+    },
+    {
+      "id": "evaluator-attestor-03",
+      "name": "Independent Ed25519 Evaluator",
+      "role": "evaluator",
+      "trust_level": "cryptographic-attestor",
+      "endpoint": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json#evaluator-attestor-03",
+      "capabilities": ["zero-trust-verify", "ed25519-sign", "tamper-detection"]
+    }
+  ]
+}
