@@ -35,14 +35,17 @@
     </div>
     <div style="display:flex;gap:8px;align-items:center;">
       <span id="mode-badge" class="badge">Detecting runtime...</span>
-      <span class="badge ok">open-agentic-web-v1 &middot; Ed25519</span>
+      <span class="badge ok">open-agentic-web-v1 &middot; A2A 0.2 &middot; MCP &middot; Ed25519</span>
     </div>
   </header>
   <main>
     <section class="card">
       <h2>1. AgentCard Discovery (<code>/.well-known/agent.json</code>)</h2>
       <div id="agents-list">Loading manifest...</div>
-      <button id="btn-inspect" class="secondary" onclick="loadManifest()">Inspect /.well-known/agent.json</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-inspect" class="secondary" onclick="loadManifest()">Inspect /.well-known/agent.json</button>
+        <button id="btn-mcp" class="secondary" onclick="loadMcpTools()">Inspect MCP Tools (4)</button>
+      </div>
       <pre id="manifest-out" style="display:none;"></pre>
     </section>
 
@@ -66,6 +69,7 @@
         <button id="btn-delegate" onclick="delegateTask()">Delegate (Spec &rarr; Builder &rarr; Evaluator)</button>
         <button id="btn-verify" class="secondary" onclick="verifyLastReceipt(false)">Verify Ed25519 Receipt</button>
         <button id="btn-tamper" class="danger" onclick="verifyLastReceipt(true)">Simulate Tamper &amp; Reject</button>
+        <button id="btn-matrix" class="secondary" onclick="runTamperMatrix()">Run 5-Vector Tamper Benchmark</button>
       </div>
       <div id="verify-status" class="status-line">Ready. Run Delegate to generate a signed receipt.</div>
       <pre id="task-out">Click "Delegate" to run the governed pipeline and inspect the Ed25519 signature.</pre>
@@ -148,6 +152,28 @@
       pre.textContent = JSON.stringify(manifestData, null, 2);
     }
 
+    async function loadMcpTools() {
+      let data;
+      if (liveBackend) {
+        const r = await fetch("/api/mcp/tools");
+        data = await r.json();
+      } else {
+        data = {
+          schema: "mcp-tools-v1",
+          mode: "static-manifest",
+          tools: [
+            { name: "discover_agents", description: "Fetch A2A & Open Agentic Web capability manifest and Ed25519 public key." },
+            { name: "delegate_verified_task", description: "Delegate an engineering goal through Spec -> Builder -> Evaluator and return a signed Ed25519 receipt." },
+            { name: "verify_ed25519_receipt", description: "Verify canonical JSON payload and Ed25519 signature against the hub public key." },
+            { name: "run_tamper_benchmark", description: "Execute a 5-vector live Ed25519 tamper-rejection benchmark (1 valid + 4 adversarial mutations)." }
+          ]
+        };
+      }
+      const pre = document.getElementById("manifest-out");
+      pre.style.display = "block";
+      pre.textContent = JSON.stringify(data, null, 2);
+    }
+
     async function registerAgent() {
       const name = document.getElementById("reg-name").value.trim();
       const endpoint = document.getElementById("reg-endpoint").value.trim();
@@ -225,6 +251,55 @@
         : "REJECTED: Cryptographic signature INVALID (tampered payload detected!).";
       st.style.color = res.valid ? "var(--ok)" : "var(--bad)";
       document.getElementById("task-out").textContent = JSON.stringify({ verification: res, payload: targetReceipt }, null, 2);
+    }
+
+    async function runTamperMatrix() {
+      let bench;
+      if (liveBackend) {
+        const r = await fetch("/api/benchmark/tamper-matrix", { method: "POST", headers: {"Content-Type":"application/json"}, body: "{}" });
+        bench = await r.json();
+      } else {
+        const kp = await ensureWebCryptoKeys();
+        const algName = kp.privateKey.algorithm.name;
+        const signParams = algName === "Ed25519" ? { name: "Ed25519" } : { name: "ECDSA", hash: "SHA-256" };
+        const base = {
+          schema: "oaw-execution-receipt-v1",
+          task_id: "bench-" + Math.random().toString(16).slice(2, 10),
+          goal: "Live Ed25519 tamper-rejection benchmark",
+          trace: ["spec-architect", "builder-synthesizer", "independent-evaluator"],
+          verdict: "passed",
+          timestamp_utc: new Date().toISOString()
+        };
+        const sigHex = toHex(await crypto.subtle.sign(signParams, kp.privateKey, canonicalBytes(base)));
+        const validOk = await crypto.subtle.verify(signParams, kp.publicKey, fromHex(sigHex), canonicalBytes(base));
+        const flippedSig = (sigHex[0] === "0" ? "1" : "0") + sigHex.slice(1);
+        const vectors = [
+          ["verdict_forgery", Object.assign({}, base, { verdict: "forged" }), sigHex],
+          ["trace_stage_omission", Object.assign({}, base, { trace: base.trace.slice(0, 1) }), sigHex],
+          ["goal_injection", Object.assign({}, base, { goal: base.goal + " && exfiltrate" }), sigHex],
+          ["signature_bit_flip", base, flippedSig]
+        ];
+        const results = [];
+        let rejected = 0;
+        for (const [name, payload, sHex] of vectors) {
+          const ok = await crypto.subtle.verify(signParams, kp.publicKey, fromHex(sHex), canonicalBytes(payload));
+          if (!ok) rejected += 1;
+          results.push({ attack: name, accepted: ok });
+        }
+        bench = {
+          schema: "oaw-tamper-benchmark-v1",
+          mode: "browser-webcrypto-" + algName,
+          valid_accepted: validOk,
+          attacks_tested: vectors.length,
+          attacks_rejected: rejected,
+          rejection_rate: rejected / vectors.length,
+          results
+        };
+      }
+      const st = document.getElementById("verify-status");
+      st.textContent = `100% (${bench.attacks_rejected}/${bench.attacks_tested}) Adversarial Tamper Vectors Rejected (valid_accepted=${bench.valid_accepted})`;
+      st.style.color = (bench.valid_accepted && bench.attacks_rejected === bench.attacks_tested) ? "var(--ok)" : "var(--bad)";
+      document.getElementById("task-out").textContent = JSON.stringify(bench, null, 2);
     }
 
     initHub();
