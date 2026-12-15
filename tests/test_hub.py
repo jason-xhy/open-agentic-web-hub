@@ -41,7 +41,20 @@ def test_open_agentic_web_end_to_end():
         assert code == 200
         assert manifest["schema"] == "open-agentic-web-v1"
         assert manifest["trust"]["signature_algorithm"] == "Ed25519"
+        assert manifest["a2a_agent_card"]["protocol_version"] == "0.2"
+        assert manifest["mcp"]["tools_endpoint"].endswith("/api/mcp/tools")
         assert len(manifest["agents"]) == 3
+
+        code, mcp_tools = _req(f"{base}/api/mcp/tools")
+        assert code == 200 and mcp_tools["schema"] == "mcp-tools-v1"
+        assert len(mcp_tools["tools"]) == 4
+
+        code, bench = _req(f"{base}/api/benchmark/tamper-matrix", {})
+        assert code == 200
+        assert bench["valid_accepted"] is True
+        assert bench["attacks_tested"] == 4
+        assert bench["attacks_rejected"] == 4
+        assert bench["rejection_rate"] == 1.0
 
         code, reg = _req(
             f"{base}/api/agents/register",

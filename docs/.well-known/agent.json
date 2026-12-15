@@ -7,6 +7,22 @@
     "repository": "https://github.com/jason-xhy/open-agentic-web-hub",
     "discovery_url": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json"
   },
+  "a2a_agent_card": {
+    "protocol_version": "0.2",
+    "name": "M6 Open Agentic Web Hub",
+    "url": "https://jason-xhy.github.io/open-agentic-web-hub/",
+    "capabilities": {"streaming": false, "pushNotifications": false, "stateTransitionHistory": true},
+    "authentication": {"schemes": ["Ed25519-Receipt"]},
+    "skills": [
+      {"id": "spec-decomposition", "name": "Spec & Boundary Extraction"},
+      {"id": "isolated-build", "name": "Isolated Build & Verification"},
+      {"id": "ed25519-attestation", "name": "Zero-Trust Ed25519 Receipt Attestation"}
+    ]
+  },
+  "mcp": {
+    "transport": "http-json",
+    "tools_endpoint": "/api/mcp/tools"
+  },
   "trust": {
     "signature_algorithm": "Ed25519",
     "canonicalization": "json_sorted_keys_utf8",

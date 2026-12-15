@@ -159,6 +159,24 @@ class HubState:
                     "agents": f"{host_url}/api/agents",
                     "delegate": f"{host_url}/api/tasks/delegate",
                     "verify_receipt": f"{host_url}/api/receipts/verify",
+                    "mcp_tools": f"{host_url}/api/mcp/tools",
+                    "tamper_benchmark": f"{host_url}/api/benchmark/tamper-matrix",
+                },
+                "a2a_agent_card": {
+                    "protocol_version": "0.2",
+                    "name": "M6 Open Agentic Web Hub",
+                    "url": host_url,
+                    "capabilities": {"streaming": False, "pushNotifications": False, "stateTransitionHistory": True},
+                    "authentication": {"schemes": ["Ed25519-Receipt"]},
+                    "skills": [
+                        {"id": "spec-decomposition", "name": "Spec & Boundary Extraction"},
+                        {"id": "isolated-build", "name": "Isolated Build & Verification"},
+                        {"id": "ed25519-attestation", "name": "Zero-Trust Ed25519 Receipt Attestation"},
+                    ],
+                },
+                "mcp": {
+                    "tools_endpoint": f"{host_url}/api/mcp/tools",
+                    "transport": "http-json",
                 },
                 "trust": {
                     "signature_algorithm": "Ed25519",
@@ -232,6 +250,76 @@ class HubState:
             self.receipts.append(record)
         return HTTPStatus.OK, record
 
+    def mcp_tools_manifest(self) -> dict[str, Any]:
+        return {
+            "schema": "mcp-tools-v1",
+            "tools": [
+                {
+                    "name": "discover_agents",
+                    "description": "Fetch A2A & Open Agentic Web capability manifest and Ed25519 public key.",
+                    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+                },
+                {
+                    "name": "delegate_verified_task",
+                    "description": "Delegate an engineering goal through Spec -> Builder -> Evaluator and return a signed Ed25519 receipt.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {"goal": {"type": "string", "minLength": 1}},
+                        "required": ["goal"],
+                    },
+                },
+                {
+                    "name": "verify_ed25519_receipt",
+                    "description": "Verify canonical JSON payload and Ed25519 signature against the hub public key.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "receipt": {"type": "object"},
+                            "signature_ed25519": {"type": "string"},
+                        },
+                        "required": ["receipt", "signature_ed25519"],
+                    },
+                },
+                {
+                    "name": "run_tamper_benchmark",
+                    "description": "Execute a 5-vector live Ed25519 tamper-rejection benchmark (1 valid + 4 adversarial mutations).",
+                    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+                },
+            ],
+        }
+
+    def run_tamper_benchmark(self) -> dict[str, Any]:
+        _, record = self.delegate_task({"goal": "Live Ed25519 tamper-rejection benchmark"})
+        receipt = record["receipt"]
+        sig = record["signature_ed25519"]
+        valid_ok, _ = self.signer.verify(receipt, sig)
+
+        mutated_trace = json.loads(json.dumps(receipt))
+        mutated_trace["trace"] = mutated_trace["trace"][:1]
+        flipped_sig = ("0" if sig[0] != "0" else "1") + sig[1:]
+        attacks = [
+            ("verdict_forgery", dict(receipt, verdict="forged"), sig),
+            ("trace_stage_omission", mutated_trace, sig),
+            ("goal_injection", dict(receipt, goal=receipt["goal"] + " && exfiltrate"), sig),
+            ("signature_bit_flip", receipt, flipped_sig),
+        ]
+        results = []
+        rejected = 0
+        for name, r_payload, s_hex in attacks:
+            ok, digest = self.signer.verify(r_payload, s_hex)
+            if not ok:
+                rejected += 1
+            results.append({"attack": name, "accepted": ok, "sha256": digest})
+
+        return {
+            "schema": "oaw-tamper-benchmark-v1",
+            "valid_accepted": valid_ok,
+            "attacks_tested": len(attacks),
+            "attacks_rejected": rejected,
+            "rejection_rate": round(rejected / len(attacks), 4),
+            "results": results,
+        }
+
 
 def make_handler(state: HubState):
     index_html = (ROOT / "static" / "index.html").read_bytes()
@@ -278,6 +366,9 @@ def make_handler(state: HubState):
                 with state.lock:
                     self._send_json(HTTPStatus.OK, {"agents": list(state.agents), "receipts_count": len(state.receipts)})
                 return
+            if path == "/api/mcp/tools":
+                self._send_json(HTTPStatus.OK, state.mcp_tools_manifest())
+                return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {path}"})
 
         def do_POST(self) -> None:
@@ -303,6 +394,9 @@ def make_handler(state: HubState):
                     return
                 valid, digest = state.signer.verify(receipt, sig)
                 self._send_json(HTTPStatus.OK, {"valid": valid, "sha256": digest})
+                return
+            if path == "/api/benchmark/tamper-matrix":
+                self._send_json(HTTPStatus.OK, state.run_tamper_benchmark())
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {path}"})
 
