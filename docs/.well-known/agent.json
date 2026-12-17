@@ -2,10 +2,22 @@
   "schema": "open-agentic-web-v1",
   "hub": {
     "name": "M6 Open Agentic Web Hub",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "homepage": "https://jason-xhy.github.io/open-agentic-web-hub/",
     "repository": "https://github.com/jason-xhy/open-agentic-web-hub",
     "discovery_url": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json"
+  },
+  "discovery_endpoints": {
+    "agents": "/api/agents",
+    "delegate": "/api/tasks/delegate",
+    "verify_receipt": "/api/receipts/verify",
+    "receipts_log": "/api/receipts",
+    "verify_chain": "/api/receipts/chain/verify",
+    "jwks": "/.well-known/jwks.json",
+    "rotate_key": "/api/keys/rotate",
+    "mcp_tools": "/api/mcp/tools",
+    "tamper_benchmark": "/api/benchmark/tamper-matrix",
+    "conformance": "/api/conformance"
   },
   "a2a_agent_card": {
     "protocol_version": "0.2",
@@ -15,6 +27,7 @@
     "authentication": {"schemes": ["Ed25519-Receipt"]},
     "skills": [
       {"id": "spec-decomposition", "name": "Spec & Boundary Extraction"},
+      {"id": "dag-planning", "name": "Multi-Hop DAG Planning"},
       {"id": "isolated-build", "name": "Isolated Build & Verification"},
       {"id": "ed25519-attestation", "name": "Zero-Trust Ed25519 Receipt Attestation"}
     ]
@@ -26,6 +39,9 @@
   "trust": {
     "signature_algorithm": "Ed25519",
     "canonicalization": "json_sorted_keys_utf8",
+    "jwks_uri": "/.well-known/jwks.json",
+    "merkle_chain": true,
+    "replay_protection": true,
     "anti_self_attestation": true
   },
   "agents": [
@@ -38,19 +54,27 @@
       "capabilities": ["intent-parsing", "schema-contract", "invariant-check"]
     },
     {
-      "id": "builder-executor-02",
+      "id": "planner-orchestrator-02",
+      "name": "Planner Orchestrator Agent",
+      "role": "planner",
+      "trust_level": "verified-core",
+      "endpoint": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json#planner-orchestrator-02",
+      "capabilities": ["dag-planning", "capability-routing", "isolation-budgeting"]
+    },
+    {
+      "id": "builder-executor-03",
       "name": "Isolated Builder Executor",
       "role": "builder",
       "trust_level": "sandboxed-writer",
-      "endpoint": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json#builder-executor-02",
+      "endpoint": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json#builder-executor-03",
       "capabilities": ["code-synthesis", "artifact-packaging", "unit-testing"]
     },
     {
-      "id": "evaluator-attestor-03",
+      "id": "evaluator-attestor-04",
       "name": "Independent Ed25519 Evaluator",
       "role": "evaluator",
       "trust_level": "cryptographic-attestor",
-      "endpoint": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json#evaluator-attestor-03",
+      "endpoint": "https://jason-xhy.github.io/open-agentic-web-hub/.well-known/agent.json#evaluator-attestor-04",
       "capabilities": ["zero-trust-verify", "ed25519-sign", "tamper-detection"]
     }
   ]
