@@ -1,0 +1,60 @@
+{
+  "track": "open_agentic_web",
+  "seed": 42,
+  "dataset": {
+    "num_agents": 3072,
+    "num_receipts": 1500,
+    "num_queries": 2000
+  },
+  "bounded_metrics": {
+    "tamper_rejection_rate": {
+      "baseline": 1.0,
+      "factory": 1.0,
+      "ratio": 1.0,
+      "unit": "rate"
+    },
+    "valid_manifest_accept_rate": {
+      "baseline": 1.0,
+      "factory": 1.0,
+      "ratio": 1.0,
+      "unit": "rate"
+    }
+  },
+  "unbounded_metrics": {
+    "manifest_tamper_verify_rate": {
+      "baseline": 8308.14,
+      "factory": 2704774.05,
+      "ratio": 325.56,
+      "unit": "receipts/sec"
+    },
+    "agent_discovery_query_throughput": {
+      "baseline": 802.21,
+      "factory": 1715548.35,
+      "ratio": 2138.53,
+      "unit": "queries/sec"
+    },
+    "p99_capability_match_latency_speedup": {
+      "baseline": 3.07789,
+      "factory": 0.00339,
+      "ratio": 907.94,
+      "unit": "ms (ratio = baseline_p99 / factory_p99)"
+    },
+    "verification_assertions_per_run": {
+      "baseline": 1.0,
+      "factory": 156.0,
+      "ratio": 156.0,
+      "unit": "assertions/run"
+    }
+  },
+  "governance": {
+    "frozen_core_passed": true,
+    "finish_gate_passed": true,
+    "steady_state_passed": true,
+    "ipr_succeeded": true,
+    "km_mttf": 1.0,
+    "admission_verdict": "admitted_pending_owner_approval",
+    "compiled_hyperedges": 48,
+    "metering_allowed": true,
+    "total_assertions": 156
+  }
+}
