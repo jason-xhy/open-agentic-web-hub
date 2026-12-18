@@ -8,7 +8,18 @@
       "id": "OAW-HUB-CORE",
       "status": "verified",
       "source_docs": ["README.md"],
-      "code_paths": ["server.py", "static/index.html", "docs/index.html", "docs/.well-known/agent.json"],
+      "code_paths": [
+        "server.py",
+        "static/index.html",
+        "docs/index.html",
+        "docs/.well-known/agent.json",
+        "docs/agent-manifest.json",
+        "docs/open_agentic_web_hub.hocon",
+        "docs/open_agentic_web_hub.network.json",
+        "docs/hub-app.js",
+        "docs/site-actions.js",
+        "docs/site.js"
+      ],
       "test_paths": ["tests/test_hub.py"],
       "depends_on": []
     }

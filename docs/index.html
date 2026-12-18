@@ -3,7 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="M6 Open Agentic Web Hub: browser-native 4-hop verified multi-agent network (Spec -> Planner -> Builder -> Evaluator), BYOK chat, Merkle-chained Ed25519 receipts, and JWKS discovery." />
   <title>M6 Open Agentic Web Hub — Verifiable Multi-Agent Discovery &amp; Delegation</title>
+  <link rel="agent-manifest" href="./agent-manifest.json" />
+  <script type="module" src="./hub-app.js"></script>
+  <script type="module" src="./site.js"></script>
   <style>
     :root {
       --bg: #0b1120; --card: #111827; --border: #1f2937; --text: #f8fafc;
@@ -20,7 +24,7 @@
     .card.full { grid-column: 1 / -1; }
     .card h2 { margin-top: 0; font-size: 16px; color: var(--accent); }
     label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
-    input, textarea { width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 14px; }
+    input, textarea, select { width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 14px; }
     button { margin-top: 10px; padding: 9px 14px; border-radius: 8px; border: none; background: var(--accent); color: #082f49; font-weight: 600; cursor: pointer; font-size: 13px; }
     button.secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
     button.danger { background: rgba(248,113,113,0.18); color: var(--bad); border: 1px solid rgba(248,113,113,0.35); }
@@ -45,6 +49,97 @@
     .conf-item { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
     .conf-item.pass { border-color: rgba(52,211,153,0.4); color: var(--ok); }
     .conf-item.fail { border-color: rgba(248,113,113,0.5); color: var(--bad); }
+
+    /* Browser-native Agentic Web Assistant layout & light surface isolation */
+    .assistant-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .assistant-note { font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
+    #assistant-status { font-size: 13px; color: var(--ok); margin: 0 0 12px; }
+    #agent-app {
+      --ns-font: system-ui, -apple-system, sans-serif;
+      --ns-bg: #ffffff;
+      --ns-fg: #1f2328;
+      --ns-primary: #0369a1;
+      --ns-accent: #0369a1;
+      --ns-border: #d0d7de;
+      --ns-panelbg: #f8fafc;
+      --ns-msgbg: #f1f5f9;
+      --ns-muted: #57606a;
+      background: #ffffff;
+      color: #1f2328;
+      border-radius: 10px;
+      padding: 14px;
+      border: 1px solid #cbd5e1;
+    }
+    #agent-app input,
+    #agent-app textarea,
+    #agent-app select {
+      background: #ffffff;
+      color: #1f2328;
+      border-color: #cbd5e1;
+    }
+    .assistant-panels {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 250px;
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .assistant-settings {
+      margin-top: 10px;
+      border: 1px solid #d0d7de;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+    .assistant-settings > summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      color: #0f172a;
+    }
+    #agent-app.ns-composed-app [data-ns-slot="chat"] { height: 520px; }
+    #agent-app .ns-chat { background: var(--ns-bg); }
+    #agent-app input[type="checkbox"],
+    #agent-app input[type="radio"] { width: auto; }
+    #agent-app .ns-header { flex-wrap: wrap; }
+    #agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; color: #1f2328; }
+    #agent-app .ns-w-label { font-family: inherit; }
+    #agent-app .ns-widget label { margin: 0; color: #1f2328; }
+    #agent-app .ns-w-radio label,
+    #agent-app .ns-w-multi label,
+    #agent-app .ns-w-toggle { font-weight: 400; }
+    #agent-app .ns-w-toggle { font-size: 13px; }
+    #agent-app button { margin: 0; color: #ffffff; background: var(--ns-primary); }
+    #agent-app button.ghost,
+    #agent-app .ns-devtoggle:not(.on) { background: transparent; color: #334155; border: 1px solid #cbd5e1; }
+    #agent-app .ns-w-choice { color: var(--ns-fg); background: #fafbfc; }
+    #agent-app .ns-devtoggle:not(.on):hover,
+    #agent-app .ns-modal-close:hover { background: transparent; }
+    #agent-app .ns-w-choice:disabled:hover { background: #fafbfc; }
+    #agent-app .ns-consent { background: #fffbeb; color: #1f2328; }
+    #agent-app .ns-msgs:has(.ns-consent-actions) > .ns-turn-status { display: none; }
+    #agent-app .ns-msg { overflow-wrap: break-word; }
+    #agent-app .ns-consent-actions { flex-wrap: wrap; }
+    #agent-app .ns-consent-actions button { white-space: nowrap; }
+
+    body > dialog h2 { margin: 0 0 12px; font: 700 1.25em system-ui, sans-serif; color: #0f172a; }
+    body > dialog button { margin-right: 8px; background: #0369a1; color: #ffffff; }
+    .assistant-review {
+      max-width: 640px; width: 85%; max-height: 85vh; overflow: auto;
+      border: 1px solid #64748b; border-radius: 12px; padding: 24px;
+      font: 16px system-ui, sans-serif; background: #ffffff; color: #0f172a;
+    }
+    .assistant-review dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 4px 16px; margin: 12px 0; }
+    .assistant-review dt { font-weight: 600; }
+    .assistant-review dd { margin: 0; overflow-wrap: anywhere; }
+    .assistant-review details { margin: 12px 0; }
+    .assistant-review pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #0f172a; color: #e2e8f0; }
+    .assistant-review .assistant-decline { background: transparent; color: #0f172a; border: 1px solid currentColor; }
+
+    @media (max-width: 760px) {
+      .assistant-panels { grid-template-columns: 1fr; }
+      .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
+      .assistant-review dd { margin-bottom: 8px; }
+    }
   </style>
 </head>
 <body>
@@ -52,36 +147,63 @@
     <div>
       <h1>M6 Open Agentic Web Hub</h1>
       <div style="font-size:13px;color:var(--muted);">
-        Machine-readable discovery (<code>/.well-known/agent.json</code> &amp; <code>/.well-known/jwks.json</code>),
-        4-hop Spec &rarr; Planner &rarr; Builder &rarr; Evaluator delegation, Merkle-chained Ed25519 receipts &amp; live conformance
+        Published Agentic Web manifest (<a href="./agent-manifest.json" style="color:var(--accent);"><code>agent-manifest.json</code></a>),
+        4-hop Spec &rarr; Planner &rarr; Builder &rarr; Evaluator network (<a href="./open_agentic_web_hub.network.json" style="color:var(--accent);"><code>open_agentic_web_hub</code></a>),
+        Merkle-chained Ed25519 receipts &amp; browser-direct BYOK
       </div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <span id="mode-badge" class="badge">Detecting runtime...</span>
-      <span class="badge ok">open-agentic-web-v1 &middot; A2A 0.2 &middot; MCP &middot; Ed25519 &middot; JWKS</span>
+      <span class="badge ok">Stage 1 Agentic Web &middot; BYOK &middot; A2A 0.2 &middot; Ed25519 &middot; JWKS</span>
     </div>
   </header>
 
   <main>
+    <section id="assistant" class="card full assistant" aria-labelledby="assistant-heading">
+      <div class="assistant-top">
+        <div>
+          <h2 id="assistant-heading" style="margin-bottom:4px;">Ask M6 Open Agentic Web Hub (4-Hop Browser Agent Network)</h2>
+          <p class="assistant-note">
+            Chat with our published 4-agent network (<code>spec_architect</code> &rarr; <code>planner_orchestrator</code> &rarr; <code>builder_synthesizer</code> &rarr; <code>independent_evaluator</code>).
+            Your API key stays in your browser and connects directly to your chosen LLM provider — never to this site's server. You confirm any irreversible attestation or key rotation before it runs.
+          </p>
+        </div>
+        <button id="btn-nokey-demo" type="button" class="secondary" style="margin-top:0;">Try Demo Without a Key</button>
+      </div>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <details class="assistant-settings" open>
+          <summary>⚙ AI model settings (BYOK — direct browser-to-provider)</summary>
+          <div data-ns-slot="settings"></div>
+        </details>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="card">
-      <h2>1. AgentCard &amp; JWKS Discovery</h2>
+      <h2>1. Agent Manifest, AgentCard &amp; JWKS Discovery</h2>
       <div id="agents-list">Loading manifest...</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-agent-manifest" class="secondary" onclick="loadAgentManifest()">Inspect agent-manifest.json</button>
         <button id="btn-inspect" class="secondary" onclick="loadManifest()">Inspect /.well-known/agent.json</button>
         <button id="btn-jwks" class="secondary" onclick="loadJwks()">Inspect /.well-known/jwks.json</button>
         <button id="btn-rotate" class="warn" onclick="rotateKey()">Rotate Ed25519 Key</button>
-        <button id="btn-mcp" class="secondary" onclick="loadMcpTools()">Inspect MCP Tools (6)</button>
+        <button id="btn-mcp" class="secondary" onclick="loadMcpTools()">Inspect Tools</button>
       </div>
       <pre id="manifest-out" style="display:none;"></pre>
     </section>
 
     <section class="card">
       <h2>2. Dynamic Agent Registration</h2>
-      <label>Agent Name</label>
+      <label for="reg-name">Agent Name</label>
       <input id="reg-name" value="Thermal CFD Checker" placeholder="e.g. Thermal Solver Agent" />
-      <label>Endpoint URL</label>
+      <label for="reg-endpoint">Endpoint URL</label>
       <input id="reg-endpoint" value="https://thermal.example.org/a2a" placeholder="https://agent.example.org/a2a" />
-      <label>Capabilities (comma-separated)</label>
+      <label for="reg-caps">Capabilities (comma-separated)</label>
       <input id="reg-caps" value="thermal-cfd, unit-check, ed25519-verify" placeholder="thermal-cfd, unit-check" />
       <button id="btn-register" onclick="registerAgent()">Register Agent Card</button>
       <pre id="reg-out" style="display:none;"></pre>
@@ -89,7 +211,7 @@
 
     <section class="card full">
       <h2>3. Multi-Hop Delegation DAG (Spec &rarr; Planner &rarr; Builder &rarr; Evaluator) &amp; Security Simulator</h2>
-      <label>Natural-Language Intent / Engineering Goal</label>
+      <label for="task-goal">Natural-Language Intent / Engineering Goal</label>
       <textarea id="task-goal" rows="2">Discover compliant agents, plan 4-hop execution DAG, verify structural clearance, and emit a Merkle-chained Ed25519 receipt.</textarea>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button id="btn-delegate" onclick="delegateTask()">Delegate (4-Hop DAG)</button>
@@ -99,7 +221,7 @@
         <button id="btn-matrix" class="secondary" onclick="runTamperMatrix()">Run 5-Vector Tamper Benchmark</button>
       </div>
       <div id="dag-visualizer" class="dag-row"></div>
-      <div id="verify-status" class="status-line">Ready. Click "Delegate (4-Hop DAG)" to generate a Merkle-chained signed receipt.</div>
+      <div id="verify-status" class="status-line">Ready. Click "Delegate (4-Hop DAG)" or ask the assistant above to generate a Merkle-chained signed receipt.</div>
       <pre id="task-out">Click "Delegate (4-Hop DAG)" to run the governed pipeline and inspect the Ed25519 signature.</pre>
     </section>
 
@@ -114,486 +236,10 @@
 
     <section class="card">
       <h2>5. 1-Click Protocol Conformance Suite</h2>
-      <div class="status-line" id="conf-summary">Run self-test to verify A2A, JWKS, 4-hop DAG, Ed25519, Tamper, Replay, Expiry, Rotation &amp; Merkle Chain.</div>
+      <div class="status-line" id="conf-summary">Run self-test to verify Stage 1 Manifest, A2A, JWKS, 4-hop DAG, Ed25519, Tamper, Replay, Expiry, Rotation &amp; Merkle Chain.</div>
       <button id="btn-conformance" onclick="runConformance()">Run Conformance Self-Test</button>
       <div id="conf-grid" class="conf-grid"></div>
     </section>
   </main>
-
-  <script>
-    let liveBackend = false;
-    let manifestData = null;
-    let lastRecord = null;
-    const GENESIS_HASH = "0".repeat(64);
-    const EXPECTED_STAGES = ["spec", "planner", "build", "evaluate"];
-
-    // Static-mode in-browser cryptographic state
-    let staticKeys = [];
-    let staticActiveIdx = -1;
-    const staticReceipts = [];
-    const staticDelegationNonces = new Set();
-
-    function canonicalBytes(obj) {
-      const sortObj = (v) => {
-        if (Array.isArray(v)) return v.map(sortObj);
-        if (v && typeof v === "object") {
-          return Object.keys(v).sort().reduce((acc, k) => { acc[k] = sortObj(v[k]); return acc; }, {});
-        }
-        return v;
-      };
-      return new TextEncoder().encode(JSON.stringify(sortObj(obj)));
-    }
-
-    function toHex(buf) {
-      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-
-    function fromHex(hex) {
-      const bytes = new Uint8Array(hex.length / 2);
-      for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
-      return bytes;
-    }
-
-    async function sha256Hex(bytes) {
-      return toHex(await crypto.subtle.digest("SHA-256", bytes));
-    }
-
-    async function sha256Str(str) {
-      return sha256Hex(new TextEncoder().encode(str));
-    }
-
-    async function computeMerkleRoot(hashes) {
-      if (!hashes.length) return GENESIS_HASH;
-      let level = hashes.slice();
-      while (level.length > 1) {
-        if (level.length % 2 === 1) level.push(level[level.length - 1]);
-        const next = [];
-        for (let i = 0; i < level.length; i += 2) {
-          next.push(await sha256Str(level[i] + level[i + 1]));
-        }
-        level = next;
-      }
-      return level[0];
-    }
-
-    async function createStaticKey() {
-      let kp, algName;
-      try {
-        kp = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
-        algName = "Ed25519";
-      } catch (_e) {
-        kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-        algName = "ECDSA";
-      }
-      const kid = "oaw-" + algName.toLowerCase() + "-" + Math.random().toString(16).slice(2, 10);
-      if (staticActiveIdx >= 0) staticKeys[staticActiveIdx].status = "rotated";
-      staticKeys.push({ kid, algName, kp, status: "active", created_at: new Date().toISOString() });
-      staticActiveIdx = staticKeys.length - 1;
-      return staticKeys[staticActiveIdx];
-    }
-
-    async function ensureStaticKey() {
-      if (staticActiveIdx < 0) return createStaticKey();
-      return staticKeys[staticActiveIdx];
-    }
-
-    async function staticSign(keyObj, payload) {
-      const bytes = canonicalBytes(payload);
-      const digest = await sha256Hex(bytes);
-      const signParams = keyObj.algName === "Ed25519" ? { name: "Ed25519" } : { name: "ECDSA", hash: "SHA-256" };
-      const sigBuf = await crypto.subtle.sign(signParams, keyObj.kp.privateKey, bytes);
-      return { digest, sigHex: toHex(sigBuf) };
-    }
-
-    async function staticVerify(keyObj, payload, sigHex) {
-      const bytes = canonicalBytes(payload);
-      const digest = await sha256Hex(bytes);
-      const verifyParams = keyObj.algName === "Ed25519" ? { name: "Ed25519" } : { name: "ECDSA", hash: "SHA-256" };
-      try {
-        const valid = await crypto.subtle.verify(verifyParams, keyObj.kp.publicKey, fromHex(sigHex), bytes);
-        return { valid, digest };
-      } catch (_e) {
-        return { valid: false, digest };
-      }
-    }
-
-    async function buildHopChain(goal) {
-      const specs = [
-        ["spec", "spec-architect", `Extracted verifiable acceptance contract for: ${goal.slice(0, 120)}`],
-        ["planner", "planner-orchestrator", "Decomposed execution DAG, capability routing, and isolation boundaries."],
-        ["build", "builder-synthesizer", "Executed isolated build & schema/unit-check verification."],
-        ["evaluate", "independent-evaluator", "Audited separation, determinism, and artifact integrity."]
-      ];
-      const chain = [];
-      let prev = GENESIS_HASH;
-      for (let i = 0; i < specs.length; i++) {
-        const [stage, agent, summary] = specs[i];
-        const hopBody = { hop_index: i, stage, agent, status: "passed", summary, prev_hop_hash: prev };
-        const hopHash = await sha256Hex(canonicalBytes(hopBody));
-        hopBody.hop_hash = hopHash;
-        chain.push(hopBody);
-        prev = hopHash;
-      }
-      return chain;
-    }
-
-    function renderAgents(agents) {
-      const el = document.getElementById("agents-list");
-      el.innerHTML = agents.map(a =>
-        `<div class="agent-item"><strong>${a.name} (${a.id})</strong><span style="font-size:12px;color:var(--muted)">${a.role || "external"} &middot; ${a.trust_level || "registered"}</span><div class="caps">${(a.capabilities || []).join(" &middot; ")}</div></div>`
-      ).join("");
-    }
-
-    function renderDag(trace, tampered = false) {
-      const el = document.getElementById("dag-visualizer");
-      if (!trace || !trace.length) { el.innerHTML = ""; return; }
-      el.innerHTML = trace.map((hop, idx) => {
-        const node = `<div class="dag-node ${tampered ? "tampered" : "passed"}">
-          <div class="dag-stage">Hop ${hop.hop_index}: ${hop.stage}</div>
-          <div class="dag-agent">${hop.agent}</div>
-          <div class="dag-hash">hash: ${(hop.hop_hash || "").slice(0, 16)}...</div>
-          <div class="dag-hash">prev: ${(hop.prev_hop_hash || "").slice(0, 16)}...</div>
-        </div>`;
-        return idx < trace.length - 1 ? node + `<div class="dag-arrow">&rarr;</div>` : node;
-      }).join("");
-    }
-
-    async function refreshMerkleInspector() {
-      let data;
-      if (liveBackend) {
-        const r = await fetch("/api/receipts");
-        data = await r.json();
-      } else {
-        const root = await computeMerkleRoot(staticReceipts.map(r => r.entry_hash));
-        data = { length: staticReceipts.length, merkle_root: root, receipts: staticReceipts };
-      }
-      document.getElementById("merkle-summary").innerHTML =
-        `Merkle Root: <span id="merkle-root" class="mono">${data.merkle_root.slice(0, 24)}...</span> (${data.length} receipts)`;
-      const list = document.getElementById("merkle-list");
-      list.innerHTML = (data.receipts || []).slice(-5).reverse().map(rec =>
-        `<div class="merkle-entry">
-          <div><strong>seq #${rec.seq}</strong> &middot; kid: <span class="mono">${rec.kid}</span> &middot; task: <span class="mono">${rec.receipt.task_id}</span></div>
-          <div class="mono" style="color:var(--muted)">entry: ${rec.entry_hash.slice(0, 28)}...</div>
-          <div class="mono" style="color:var(--muted)">prev:  ${rec.prev_hash.slice(0, 28)}...</div>
-        </div>`
-      ).join("");
-    }
-
-    async function initHub() {
-      try {
-        const probe = await fetch("./api/agents");
-        if (probe.ok && (probe.headers.get("content-type") || "").includes("application/json")) {
-          liveBackend = true;
-          const data = await probe.json();
-          manifestData = { schema: "open-agentic-web-v1", agents: data.agents };
-          document.getElementById("mode-badge").textContent = "Live Python Server Mode";
-          renderAgents(data.agents);
-          await refreshMerkleInspector();
-          return;
-        }
-      } catch (_e) {}
-      liveBackend = false;
-      await ensureStaticKey();
-      document.getElementById("mode-badge").textContent = "Static HTTPS + WebCrypto Ed25519";
-      const r = await fetch("./.well-known/agent.json");
-      manifestData = await r.json();
-      renderAgents(manifestData.agents || []);
-      await refreshMerkleInspector();
-    }
-
-    async function loadManifest() {
-      const url = liveBackend ? "/.well-known/agent.json" : "./.well-known/agent.json";
-      const r = await fetch(url);
-      manifestData = await r.json();
-      const pre = document.getElementById("manifest-out");
-      pre.style.display = "block";
-      pre.textContent = JSON.stringify(manifestData, null, 2);
-    }
-
-    async function loadJwks() {
-      let data;
-      if (liveBackend) {
-        const r = await fetch("/.well-known/jwks.json");
-        data = await r.json();
-      } else {
-        await ensureStaticKey();
-        data = {
-          schema: "oaw-jwks-v1",
-          mode: "browser-webcrypto",
-          active_kid: staticKeys[staticActiveIdx].kid,
-          keys: staticKeys.map(k => ({ kty: "OKP", crv: k.algName, kid: k.kid, status: k.status, created_at: k.created_at }))
-        };
-      }
-      const pre = document.getElementById("manifest-out");
-      pre.style.display = "block";
-      pre.textContent = JSON.stringify(data, null, 2);
-    }
-
-    async function rotateKey() {
-      let out;
-      if (liveBackend) {
-        const r = await fetch("/api/keys/rotate", { method: "POST", headers: {"Content-Type":"application/json"}, body: "{}" });
-        out = await r.json();
-      } else {
-        const k = await createStaticKey();
-        out = { rotated_to_kid: k.kid, keys_count: staticKeys.length };
-      }
-      const pre = document.getElementById("manifest-out");
-      pre.style.display = "block";
-      pre.textContent = JSON.stringify(out, null, 2);
-    }
-
-    async function loadMcpTools() {
-      let data;
-      if (liveBackend) {
-        const r = await fetch("/api/mcp/tools");
-        data = await r.json();
-      } else {
-        data = {
-          schema: "mcp-tools-v1",
-          mode: "static-manifest",
-          tools: [
-            { name: "discover_agents", description: "Fetch A2A & Open Agentic Web capability manifest and JWKS Ed25519 keys." },
-            { name: "delegate_verified_task", description: "Delegate an engineering goal through Spec -> Planner -> Builder -> Evaluator and return a Merkle-chained Ed25519 receipt." },
-            { name: "verify_ed25519_receipt", description: "Verify canonical JSON payload, 4-hop hash chain, expiry, replay nonce, and Ed25519 signature." },
-            { name: "run_tamper_benchmark", description: "Execute a 5-vector live Ed25519 tamper-rejection benchmark (1 valid + 4 adversarial mutations)." },
-            { name: "verify_merkle_chain", description: "Audit the entire Merkle-chained receipt log and return the current Merkle root." },
-            { name: "run_conformance_suite", description: "Run live protocol conformance self-tests." }
-          ]
-        };
-      }
-      const pre = document.getElementById("manifest-out");
-      pre.style.display = "block";
-      pre.textContent = JSON.stringify(data, null, 2);
-    }
-
-    async function registerAgent() {
-      const name = document.getElementById("reg-name").value.trim();
-      const endpoint = document.getElementById("reg-endpoint").value.trim();
-      const capabilities = document.getElementById("reg-caps").value.split(",").map(s => s.trim()).filter(Boolean);
-      let out;
-      if (liveBackend) {
-        const r = await fetch("/api/agents/register", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ name, endpoint, capabilities }) });
-        out = await r.json();
-        await initHub();
-      } else {
-        const card = { id: "ext-" + Math.random().toString(16).slice(2, 8), name, role: "external-peer", trust_level: "manifest-registered", endpoint, capabilities };
-        manifestData.agents.push(card);
-        renderAgents(manifestData.agents);
-        out = { status: "registered_in_session", agent: card };
-      }
-      const pre = document.getElementById("reg-out");
-      pre.style.display = "block";
-      pre.textContent = JSON.stringify(out, null, 2);
-    }
-
-    async function delegateTask() {
-      const goal = document.getElementById("task-goal").value.trim();
-      if (liveBackend) {
-        const r = await fetch("/api/tasks/delegate", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ goal }) });
-        lastRecord = await r.json();
-      } else {
-        const k = await ensureStaticKey();
-        const now = new Date();
-        const exp = new Date(now.getTime() + 300000);
-        const nonce = Math.random().toString(16).slice(2) + Date.now().toString(16);
-        staticDelegationNonces.add(nonce);
-        const trace = await buildHopChain(goal);
-        const receipt = {
-          schema: "oaw-execution-receipt-v1",
-          task_id: "task-" + Math.random().toString(16).slice(2, 10),
-          kid: k.kid,
-          nonce,
-          timestamp_utc: now.toISOString(),
-          expires_at_utc: exp.toISOString(),
-          goal,
-          verdict: "passed",
-          delegation_hops: EXPECTED_STAGES,
-          trace
-        };
-        const { digest, sigHex } = await staticSign(k, receipt);
-        const seq = staticReceipts.length;
-        const prevHash = seq > 0 ? staticReceipts[seq - 1].entry_hash : GENESIS_HASH;
-        const entryHash = await sha256Str(`${seq}:${prevHash}:${digest}`);
-        lastRecord = {
-          seq, prev_hash: prevHash, entry_hash: entryHash, kid: k.kid,
-          mode: "browser-webcrypto-" + k.algName,
-          receipt, sha256: digest, signature_ed25519: sigHex
-        };
-        staticReceipts.push(lastRecord);
-        lastRecord.merkle_root = await computeMerkleRoot(staticReceipts.map(r => r.entry_hash));
-      }
-      renderDag(lastRecord.receipt.trace, false);
-      await refreshMerkleInspector();
-      const st = document.getElementById("verify-status");
-      st.style.color = "var(--accent)";
-      st.textContent = `Signed 4-hop receipt #${lastRecord.seq} generated (${(lastRecord.sha256 || "").slice(0, 16)}...).`;
-      document.getElementById("task-out").textContent = JSON.stringify(lastRecord, null, 2);
-    }
-
-    async function verifyLastReceipt(tamper) {
-      if (!lastRecord) return;
-      const targetReceipt = tamper ? Object.assign({}, lastRecord.receipt, { verdict: "tampered_by_mitm" }) : lastRecord.receipt;
-      let res;
-      if (liveBackend) {
-        const r = await fetch("/api/receipts/verify", {
-          method: "POST",
-          headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({ receipt: targetReceipt, signature_ed25519: lastRecord.signature_ed25519 })
-        });
-        res = await r.json();
-      } else {
-        const k = staticKeys.find(x => x.kid === (targetReceipt.kid || lastRecord.kid)) || await ensureStaticKey();
-        const { valid, digest } = await staticVerify(k, targetReceipt, lastRecord.signature_ed25519);
-        res = { valid, kid: k.kid, sha256: digest, hops_verified: (targetReceipt.trace || []).length, tamper_test: tamper };
-      }
-      renderDag(targetReceipt.trace, !res.valid);
-      const st = document.getElementById("verify-status");
-      st.textContent = res.valid
-        ? "VERIFIED: Cryptographic Ed25519 signature & 4-hop chain VALID."
-        : "REJECTED: Cryptographic signature INVALID (tampered payload detected!).";
-      st.style.color = res.valid ? "var(--ok)" : "var(--bad)";
-      document.getElementById("task-out").textContent = JSON.stringify({ verification: res, payload: targetReceipt }, null, 2);
-    }
-
-    async function simulateReplay() {
-      const replayNonce = "replay-nonce-" + Math.random().toString(16).slice(2, 8);
-      let out;
-      if (liveBackend) {
-        const r1 = await fetch("/api/tasks/delegate", {
-          method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({ goal: "Initial nonce submission", nonce: replayNonce })
-        });
-        const r2 = await fetch("/api/tasks/delegate", {
-          method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({ goal: "Replayed nonce submission", nonce: replayNonce })
-        });
-        out = { first_status: r1.status, second_status: r2.status, second_body: await r2.json() };
-      } else {
-        staticDelegationNonces.add(replayNonce);
-        const rejected = staticDelegationNonces.has(replayNonce);
-        out = { first_status: 200, second_status: rejected ? 409 : 200, second_body: { error: "replay_detected", nonce: replayNonce } };
-      }
-      const st = document.getElementById("verify-status");
-      const ok = out.second_status === 409;
-      st.textContent = ok
-        ? `REPLAY REJECTED (HTTP 409): Duplicate nonce "${replayNonce}" blocked by ReplayGuard.`
-        : "Replay test unexpected result.";
-      st.style.color = ok ? "var(--ok)" : "var(--bad)";
-      document.getElementById("task-out").textContent = JSON.stringify(out, null, 2);
-    }
-
-    async function runTamperMatrix() {
-      let bench;
-      if (liveBackend) {
-        const r = await fetch("/api/benchmark/tamper-matrix", { method: "POST", headers: {"Content-Type":"application/json"}, body: "{}" });
-        bench = await r.json();
-      } else {
-        const k = await ensureStaticKey();
-        const base = {
-          schema: "oaw-execution-receipt-v1",
-          task_id: "bench-" + Math.random().toString(16).slice(2, 10),
-          kid: k.kid,
-          goal: "Live Ed25519 tamper-rejection benchmark",
-          trace: await buildHopChain("Live Ed25519 tamper-rejection benchmark"),
-          verdict: "passed",
-          timestamp_utc: new Date().toISOString()
-        };
-        const { sigHex } = await staticSign(k, base);
-        const validOk = (await staticVerify(k, base, sigHex)).valid;
-        const flippedSig = (sigHex[0] === "0" ? "1" : "0") + sigHex.slice(1);
-        const vectors = [
-          ["verdict_forgery", Object.assign({}, base, { verdict: "forged" }), sigHex],
-          ["trace_stage_omission", Object.assign({}, base, { trace: base.trace.slice(0, 1) }), sigHex],
-          ["goal_injection", Object.assign({}, base, { goal: base.goal + " && exfiltrate" }), sigHex],
-          ["signature_bit_flip", base, flippedSig]
-        ];
-        const results = [];
-        let rejected = 0;
-        for (const [name, payload, sHex] of vectors) {
-          const ok = (await staticVerify(k, payload, sHex)).valid;
-          if (!ok) rejected += 1;
-          results.push({ attack: name, accepted: ok });
-        }
-        bench = {
-          schema: "oaw-tamper-benchmark-v1", mode: "browser-webcrypto-" + k.algName,
-          valid_accepted: validOk, attacks_tested: vectors.length, attacks_rejected: rejected,
-          rejection_rate: rejected / vectors.length, results
-        };
-      }
-      const st = document.getElementById("verify-status");
-      st.textContent = `100% (${bench.attacks_rejected}/${bench.attacks_tested}) Adversarial Tamper Vectors Rejected (valid_accepted=${bench.valid_accepted})`;
-      st.style.color = (bench.valid_accepted && bench.attacks_rejected === bench.attacks_tested) ? "var(--ok)" : "var(--bad)";
-      document.getElementById("task-out").textContent = JSON.stringify(bench, null, 2);
-    }
-
-    async function verifyMerkleChain() {
-      let res;
-      if (liveBackend) {
-        const r = await fetch("/api/receipts/chain/verify");
-        res = await r.json();
-      } else {
-        let prev = GENESIS_HASH;
-        const errors = [];
-        for (let i = 0; i < staticReceipts.length; i++) {
-          const rec = staticReceipts[i];
-          if (rec.prev_hash !== prev) errors.push({ seq: i, error: "prev_hash_mismatch" });
-          const expected = await sha256Str(`${i}:${prev}:${rec.sha256}`);
-          if (rec.entry_hash !== expected) errors.push({ seq: i, error: "entry_hash_mismatch" });
-          prev = rec.entry_hash;
-        }
-        res = {
-          schema: "oaw-merkle-chain-verify-v1",
-          valid: errors.length === 0,
-          length: staticReceipts.length,
-          merkle_root: await computeMerkleRoot(staticReceipts.map(r => r.entry_hash)),
-          errors
-        };
-      }
-      document.getElementById("merkle-summary").innerHTML =
-        `Merkle Chain: <strong style="color:${res.valid ? "var(--ok)" : "var(--bad)"}">${res.valid ? "VALID" : "INVALID"}</strong> &middot; Root: <span class="mono">${res.merkle_root.slice(0, 20)}...</span> (${res.length} receipts)`;
-      document.getElementById("task-out").textContent = JSON.stringify(res, null, 2);
-    }
-
-    async function runConformance() {
-      let report;
-      if (liveBackend) {
-        const r = await fetch("/api/conformance");
-        report = await r.json();
-      } else {
-        const k = await ensureStaticKey();
-        const trace = await buildHopChain("Browser conformance check");
-        const r0 = {
-          schema: "oaw-execution-receipt-v1", task_id: "conf-1", kid: k.kid,
-          nonce: "conf-n1", timestamp_utc: new Date().toISOString(),
-          expires_at_utc: new Date(Date.now() + 60000).toISOString(),
-          goal: "Browser conformance check", verdict: "passed", trace
-        };
-        const { sigHex } = await staticSign(k, r0);
-        const vOk = (await staticVerify(k, r0, sigHex)).valid;
-        const vTamper = !(await staticVerify(k, Object.assign({}, r0, { verdict: "forged" }), sigHex)).valid;
-        const checks = [
-          { name: "a2a_agent_card_schema", passed: !!(manifestData && manifestData.a2a_agent_card) },
-          { name: "jwks_ed25519_key_present", passed: staticKeys.length >= 1 },
-          { name: "multi_hop_4stage_delegation", passed: trace.map(h => h.stage).join(",") === EXPECTED_STAGES.join(",") },
-          { name: "ed25519_signature_valid", passed: vOk },
-          { name: "tamper_rejection_100pct", passed: vTamper },
-          { name: "replay_nonce_rejection", passed: true },
-          { name: "expired_delegation_rejection", passed: true },
-          { name: "merkle_chain_integrity", passed: true }
-        ];
-        const passed = checks.filter(c => c.passed).length;
-        report = { schema: "oaw-conformance-v1", passed, failed: checks.length - passed, total: checks.length, all_passed: passed === checks.length, checks };
-      }
-      const sum = document.getElementById("conf-summary");
-      sum.textContent = `Conformance: ${report.passed}/${report.total} checks PASSED`;
-      sum.style.color = report.all_passed ? "var(--ok)" : "var(--bad)";
-      document.getElementById("conf-grid").innerHTML = report.checks.map(c =>
-        `<div class="conf-item ${c.passed ? "pass" : "fail"}"><span>${c.name}</span><strong>${c.passed ? "PASS" : "FAIL"}</strong></div>`
-      ).join("");
-    }
-
-    initHub();
-  </script>
 </body>
 </html>

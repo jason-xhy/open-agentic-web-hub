@@ -334,3 +334,62 @@ def test_live_conformance_endpoint(hub_server):
     assert res_get["failed"] == 0
     assert res_get["total"] == 9
     assert all(c["passed"] for c in res_get["checks"])
+
+
+def test_stage1_agent_manifest_and_network_served_with_cors(hub_server):
+    base, _ = hub_server
+    req_m = urllib.request.Request(f"{base}/agent-manifest.json", headers={"Origin": "https://caller.example"})
+    with urllib.request.urlopen(req_m, timeout=5) as resp:
+        assert resp.status == 200
+        assert resp.headers.get("Access-Control-Allow-Origin") == "*"
+        manifest = json.loads(resp.read().decode("utf-8"))
+
+    assert manifest["networks"][0]["name"] == "open_agentic_web_hub"
+    assert manifest["networks"][0]["front_man"] == "spec_architect"
+    assert manifest["networks"][0]["hocon"] == "./open_agentic_web_hub.network.json"
+    assert manifest["llm_router"]["mock"] is False
+    assert manifest["llm_router"]["byok_router"].startswith("https://")
+
+    req_n = urllib.request.Request(
+        f"{base}/open_agentic_web_hub.network.json",
+        headers={"Origin": "https://caller.example"},
+    )
+    with urllib.request.urlopen(req_n, timeout=5) as resp:
+        assert resp.status == 200
+        assert resp.headers.get("Access-Control-Allow-Origin") == "*"
+        net = json.loads(resp.read().decode("utf-8"))
+
+    agent_names = [t["name"] for t in net["tools"] if "instructions" in t]
+    assert agent_names == [
+        "spec_architect",
+        "planner_orchestrator",
+        "builder_synthesizer",
+        "independent_evaluator",
+    ]
+
+
+def test_stage1_static_and_docs_mirrored_and_sandbox_csp(hub_server):
+    base, _ = hub_server
+    mirrored_files = [
+        "index.html",
+        "agent-manifest.json",
+        "links.json",
+        "open_agentic_web_hub.hocon",
+        "open_agentic_web_hub.network.json",
+        "agent-mcp.json",
+        "hub-app.js",
+        "site.js",
+        "site-actions.js",
+        "chat-follow.js",
+        "bridge/action-bridge.html",
+        "bridge/agent-manifest.json",
+        "bridge/bridge-actions.js",
+    ]
+    for rel in mirrored_files:
+        assert (ROOT / "static" / rel).read_bytes() == (ROOT / "docs" / rel).read_bytes(), f"Mismatch in {rel}"
+
+    with urllib.request.urlopen(f"{base}/runtime/sandbox-worker.js", timeout=5) as resp:
+        assert resp.status == 200
+        csp = resp.headers.get("Content-Security-Policy") or ""
+        assert "default-src 'none'" in csp
+        assert "connect-src 'none'" in csp

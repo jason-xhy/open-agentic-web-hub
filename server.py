@@ -758,7 +758,27 @@ class HubState:
 
 
 def make_handler(state: HubState):
-    index_html = (ROOT / "static" / "index.html").read_bytes()
+    docs_root = (ROOT / "docs").resolve()
+    cors_public_files = {
+        "/agent-manifest.json",
+        "/open_agentic_web_hub.network.json",
+        "/open_agentic_web_hub.hocon",
+        "/links.json",
+        "/agent-mcp.json",
+        "/.well-known/nsdeploy.json",
+        "/.well-known/nsdeploy-agent.json",
+        "/bridge/agent-manifest.json",
+    }
+    mime_types = {
+        ".html": "text/html; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8",
+        ".mjs": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".hocon": "text/plain; charset=utf-8",
+        ".txt": "text/plain; charset=utf-8",
+        ".svg": "image/svg+xml",
+    }
 
     class HubHandler(BaseHTTPRequestHandler):
         def _send_json(self, code: int, data: dict[str, Any]) -> None:
@@ -769,6 +789,33 @@ def make_handler(state: HubState):
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+
+        def _try_serve_static(self, path: str) -> bool:
+            rel = path.lstrip("/")
+            if not rel:
+                return False
+            candidate = (docs_root / rel).resolve()
+            try:
+                candidate.relative_to(docs_root)
+            except ValueError:
+                return False
+            if not candidate.is_file():
+                return False
+            raw = candidate.read_bytes()
+            content_type = mime_types.get(candidate.suffix.lower(), "application/octet-stream")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            if path in cors_public_files:
+                self.send_header("Access-Control-Allow-Origin", "*")
+            if path == "/runtime/sandbox-worker.js":
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'",
+                )
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return True
 
         def _read_json(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length") or 0)
@@ -789,6 +836,7 @@ def make_handler(state: HubState):
             path = urlparse(self.path).path
             host = f"http://{self.headers.get('Host') or '127.0.0.1:8765'}"
             if path in ("/", "/index.html"):
+                index_html = (ROOT / "static" / "index.html").read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(index_html)))
@@ -833,6 +881,8 @@ def make_handler(state: HubState):
                 return
             if path == "/api/conformance":
                 self._send_json(HTTPStatus.OK, state.run_conformance_suite(host))
+                return
+            if self._try_serve_static(path):
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {path}"})
 

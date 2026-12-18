@@ -1,0 +1,83 @@
+{
+  "brand": "M6 Open Agentic Web Hub",
+  "networks": [
+    {
+      "name": "open_agentic_web_hub",
+      "front_man": "spec_architect",
+      "hocon": "./open_agentic_web_hub.network.json",
+      "description": "Inspect our 4-hop verified delegation agents, audit Merkle-chained Ed25519 receipts, stage a delegation goal, or attest a signed execution receipt.",
+      "tags": [
+        "agentified-website",
+        "multi-agent-delegation",
+        "ed25519-receipts"
+      ],
+      "sample_queries": [
+        "Which agents are in the 4-hop pipeline, and what is the current active Ed25519 signing key?",
+        "Audit the Merkle receipt chain and run the 5-vector Ed25519 tamper-rejection check.",
+        "Stage a delegation draft to verify PCB clearance and thermal headroom across 4 hops.",
+        "Execute and attest a governed 4-hop delegation receipt for verifying structural load under requester Alex Chen.",
+        "Rotate the active Ed25519 signing key for scheduled quarterly key hygiene.",
+        "Can you deploy production cloud infrastructure, charge a credit card, or store my API key on a server?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local 4-hop verification agents and page-local cryptographic actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "open_agentic_web_hub",
+    "front_man": "spec_architect",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0369a1"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "open_agentic_web_hub",
+        "front_man": "spec_architect",
+        "aliases": [
+          "open_agentic_web_hub",
+          "spec_architect"
+        ],
+        "url": "open_agentic_web_hub"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_hub_state",
+      "verify_merkle_integrity",
+      "set_delegation_draft",
+      "submit_governed_delegation",
+      "rotate_ed25519_key"
+    ]
+  }
+}

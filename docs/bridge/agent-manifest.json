@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "open_agentic_web_hub"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}
